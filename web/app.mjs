@@ -1,0 +1,112 @@
+const state = {
+  sponsorView: false,
+  program: null,
+  claims: [],
+  earliest: new Map(),
+  nextClaimId: 1,
+};
+
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+
+function log(msg) {
+  const ts = new Date().toISOString().slice(11, 19);
+  logEl.textContent = `[${ts}] ${msg}\n` + logEl.textContent;
+}
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return "0x" + [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function fakeHandle(tag, num) {
+  const mixed = ((num * 2654435761) ^ tag.length * 97) >>> 0;
+  return "enc_0x" + mixed.toString(16).padStart(8, "0");
+}
+
+function fmtVal(tag, num) {
+  return state.sponsorView ? `${num.toLocaleString()} cUSDT` : fakeHandle(tag, num);
+}
+
+function render() {
+  const p = state.program;
+  $("sInit").textContent = p ? fmtVal("init", p.initial) : "—";
+  $("sRem").textContent = p ? fmtVal("rem", p.remaining) : "—";
+  $("sSet").textContent = p ? fmtVal("set", p.settled) : "—";
+  const ok = !p || p.remaining + p.settled === p.initial;
+  $("sInv").textContent = ok ? "VERIFIED" : "VIOLATED";
+  $("sInv").className = "v " + (ok ? "pill-ok" : "pill-bad");
+
+  const body = $("claimsBody");
+  body.innerHTML = "";
+  for (const c of state.claims) {
+    const tr = document.createElement("tr");
+    const reqText = state.sponsorView ? `${c.requested} cUSDT` : fakeHandle("req" + c.id, c.requested);
+    const paidText = c.settled
+      ? state.sponsorView ? `${c.paid} cUSDT` : fakeHandle("paid" + c.id, c.paid)
+      : "—";
+    tr.innerHTML = `
+      <td>#${c.id}</td>
+      <td>${c.researcher}</td>
+      <td>${c.proofHash.slice(0, 12)}…</td>
+      <td>${reqText}</td>
+      <td>${paidText}</td>
+      <td class="${c.settled ? "pill-ok" : "pill-warn"}">${c.settled ? "SETTLED" : "COMMITTED"}</td>
+      <td>${c.settled ? "Locked" : `<button class="sec" style="margin:0;padding:4px 8px" data-id="${c.id}">Settle (FHE)</button>`}</td>
+    `;
+    const btn = tr.querySelector("button");
+    if (btn) btn.onclick = () => settleClaim(c.id);
+    body.appendChild(tr);
+  }
+}
+
+$("btnFund").onclick = async () => {
+  const budget = Math.max(1, Number($("budget").value) || 0);
+  const scopeHash = await sha256Hex($("scope").value);
+  state.program = { scopeHash, initial: budget, remaining: budget, settled: 0 };
+  state.claims = [];
+  state.earliest.clear();
+  state.nextClaimId = 1;
+  log(`ProgramCreated scopeHash=${scopeHash.slice(0, 14)}… budget=${fakeHandle("init", budget)} (encrypted)`);
+  render();
+};
+
+$("btnReveal").onclick = () => {
+  state.sponsorView = !state.sponsorView;
+  log(`Sponsor EIP-712 decryption view: ${state.sponsorView ? "UNLOCKED (plaintext)" : "LOCKED (ciphertext handles)"}`);
+  render();
+};
+
+async function commit(researcher, proofText, requested) {
+  if (!state.program) return log("ERROR: Create an encrypted program first.");
+  const proofHash = await sha256Hex(proofText);
+  const prior = state.earliest.get(proofHash);
+  if (prior) {
+    log(`REVERT ProofAlreadyCommittedEarlier(${prior}) — frontrunner blocked! (${researcher})`);
+    return;
+  }
+  const id = state.nextClaimId++;
+  state.earliest.set(proofHash, id);
+  state.claims.push({ id, researcher, proofHash, requested, paid: 0, settled: false });
+  log(`ClaimCommitted #${id} by ${researcher} proof=${proofHash.slice(0, 14)}… req=${fakeHandle("req" + id, requested)}`);
+  render();
+}
+
+$("btnCommit").onclick = () => commit($("researcher").value.trim(), $("proofText").value, Math.max(1, Number($("reqAmt").value) || 0));
+$("btnFrontrun").onclick = () => commit("0xBAD_COPYCAT", $("proofText").value, Math.max(1, Number($("reqAmt").value) || 0));
+
+function settleClaim(id) {
+  const c = state.claims.find((x) => x.id === id);
+  if (!c) return;
+  if (c.settled) return log(`REVERT ClaimAlreadySettled(#${id})`);
+  // Mirrors FHE.select(FHE.le(candidate, remaining), candidate, 0)
+  const paid = c.requested <= state.program.remaining ? c.requested : 0;
+  c.settled = true;
+  c.paid = paid;
+  state.program.remaining -= paid;
+  state.program.settled += paid;
+  log(`ClaimSettled #${id} via branchless FHE.select -> handle=${fakeHandle("paid" + id, paid)}${paid === 0 && c.requested > 0 ? " (over-budget: paid 0, no revert/leak)" : ""}`);
+  render();
+}
+
+$("btnFund").click();

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>BlindBounty — Confidential Bounty Escrow (Zama FHE + Lean 4)</title>
+  <style>
+    :root { --bg:#0b0f17; --card:#121826; --border:#22304a; --accent:#f0b90b; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --txt:#e5e7eb; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); line-height:1.5; }
+    .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+    h1 { margin:0; font-size:1.6rem; letter-spacing:-0.02em; }
+    h1 span { color:var(--accent); }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.75rem; font-weight:600; background:#1c2538; border:1px solid var(--border); color:var(--accent); }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    .card h2 { margin:0 0 12px; font-size:1rem; color:#fff; display:flex; justify-content:space-between; align-items:center; }
+    label { display:block; font-size:.78rem; color:var(--muted); margin:8px 0 4px; }
+    input { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--border); background:#0b101b; color:var(--txt); font-family:ui-monospace,SFMono-Regular,monospace; font-size:.85rem; }
+    button { margin-top:10px; padding:9px 14px; border-radius:8px; border:0; background:var(--accent); color:#111; font-weight:700; cursor:pointer; font-size:.84rem; }
+    button.sec { background:#1e293b; color:var(--txt); border:1px solid var(--border); }
+    button:hover { opacity:.92; }
+    .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:18px; }
+    @media (max-width:720px) { .stat-row { grid-template-columns:repeat(2,1fr); } }
+    .stat { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+    .stat .k { font-size:.72rem; color:var(--muted); text-transform:uppercase; }
+    .stat .v { font-size:1.15rem; font-weight:700; margin-top:4px; font-family:ui-monospace,monospace; }
+    .log { background:#070a10; border:1px solid var(--border); border-radius:10px; padding:12px; font-family:ui-monospace,monospace; font-size:.78rem; max-height:220px; overflow:auto; white-space:pre-wrap; }
+    table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; }
+    th { color:var(--muted); font-family:Inter,sans-serif; font-weight:600; }
+    .pill-ok { color:var(--ok); }
+    .pill-warn { color:var(--warn); }
+    .pill-bad { color:var(--bad); }
+    .note { font-size:.78rem; color:var(--muted); margin-top:8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1><span>BlindBounty</span> Escrow</h1>
+        <div class="note">Confidential bug-bounty &amp; Lean 4 proof escrow · Zama FHEVM (BSC Testnet chainId 97) + ERC-7984 cUSDT</div>
+      </div>
+      <div>
+        <span class="badge">ZAMA TRACK</span>
+        <span class="badge" style="color:var(--ok)">LEAN 4 PROVED</span>
+        <span class="badge" style="color:#93c5fd">LOCAL SIMULATOR</span>
+      </div>
+    </header>
+
+    <div class="stat-row">
+      <div class="stat"><div class="k">Initial Budget (Encrypted)</div><div class="v" id="sInit">—</div></div>
+      <div class="stat"><div class="k">Remaining Handle</div><div class="v" id="sRem">—</div></div>
+      <div class="stat"><div class="k">Total Settled Handle</div><div class="v" id="sSet">—</div></div>
+      <div class="stat"><div class="k">Conservation Invariant</div><div class="v pill-ok" id="sInv">VERIFIED</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Fund Program (Sponsor) <span class="badge">euint64</span></h2>
+        <label>Scope / Target Commit Hash</label>
+        <input id="scope" value="repo:acme/vault@42dcf777" />
+        <label>Encrypted cUSDT Budget (simulated locally)</label>
+        <input id="budget" type="number" value="10000" min="1" />
+        <button id="btnFund">Create Encrypted Program</button>
+        <button class="sec" id="btnReveal">Toggle Sponsor View (EIP-712)</button>
+      </div>
+
+      <div class="card">
+        <h2>2. Commit Proof (Researcher) <span class="badge">First-Commit Wins</span></h2>
+        <label>Researcher Address</label>
+        <input id="researcher" value="0xB0B1...0042" />
+        <label>PoC / Lean 4 Proof Text (hashed locally via SHA-256)</label>
+        <input id="proofText" value="theorem no_reentrancy : ... := by omega" />
+        <label>Requested cUSDT (FHE-encrypted)</label>
+        <input id="reqAmt" type="number" value="4000" min="1" />
+        <button id="btnCommit">Commit Encrypted Claim</button>
+        <button class="sec" id="btnFrontrun">Simulate Frontrunner Copy</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2>3. Claims &amp; Branchless FHE Settlement <span class="note" style="margin:0">paid = FHE.select(cand ≤ rem, cand, 0)</span></h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Researcher</th><th>Proof Hash</th><th>Req (Handle)</th><th>Paid (Handle)</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="claimsBody"></tbody>
+      </table>
+      <div class="note">Public chain observers only see ciphertext handles (`enc_0x...`). Toggling Sponsor View simulates authorized EIP-712 decryption via <code>https://relayer.testnet.zama.org</code>.</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Formal Verification Coverage (Lean 4.36.0)</h2>
+        <table>
+          <thead><tr><th>Theorem</th><th>Axioms</th></tr></thead>
+          <tbody>
+            <tr><td><code>no_double_payout</code></td><td class="pill-ok">[propext]</td></tr>
+            <tr><td><code>settle_prevents_replay</code></td><td class="pill-ok">[propext]</td></tr>
+            <tr><td><code>settle_preserves_budget_conservation</code></td><td class="pill-ok">[propext, Quot.sound]</td></tr>
+            <tr><td><code>no_overpay</code></td><td class="pill-ok">[propext, Quot.sound]</td></tr>
+            <tr><td><code>first_commit_wins</code></td><td class="pill-ok">none (pure)</td></tr>
+            <tr><td><code>confidential_select_le_remaining</code></td><td class="pill-ok">none (pure)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Event Log</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/app.mjs"></script>
+</body>
+</html>
