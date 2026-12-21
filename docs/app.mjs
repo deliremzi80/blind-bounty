@@ -9,9 +9,23 @@ const state = {
 const $ = (id) => document.getElementById(id);
 const logEl = $("log");
 
+function showBanner(type, text) {
+  const b = $("statusBanner");
+  if (!b) return;
+  b.className = `banner show ${type}`;
+  b.textContent = text;
+}
+
 function log(msg) {
   const ts = new Date().toISOString().slice(11, 19);
-  logEl.textContent = `[${ts}] ${msg}\n` + logEl.textContent;
+  const safe = String(msg)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/(https:\/\/[^\s]+)/g, '<a target="_blank" rel="noopener" href="$1">$1 ↗</a>');
+  const div = document.createElement("div");
+  div.innerHTML = `[${ts}] ${safe}`;
+  logEl.prepend(div);
 }
 
 async function sha256Hex(str) {
@@ -68,6 +82,7 @@ $("btnFund").onclick = async () => {
   state.earliest.clear();
   state.nextClaimId = 1;
   log(`ProgramCreated scopeHash=${scopeHash.slice(0, 14)}… budget=${fakeHandle("init", budget)} (encrypted)`);
+  showBanner("ok", `PROGRAM CREATED · Encrypted budget handle ${fakeHandle("init", budget)} locked (plaintext hidden from public).`);
   render();
 };
 
@@ -83,12 +98,14 @@ async function commit(researcher, proofText, requested) {
   const prior = state.earliest.get(proofHash);
   if (prior) {
     log(`REVERT ProofAlreadyCommittedEarlier(${prior}) — frontrunner blocked! (${researcher})`);
+    showBanner("bad", `FRONT-RUNNER BLOCKED! Duplicate proofHash reverted with ProofAlreadyCommittedEarlier(#${prior}).`);
     return;
   }
   const id = state.nextClaimId++;
   state.earliest.set(proofHash, id);
   state.claims.push({ id, researcher, proofHash, requested, paid: 0, settled: false });
   log(`ClaimCommitted #${id} by ${researcher} proof=${proofHash.slice(0, 14)}… req=${fakeHandle("req" + id, requested)}`);
+  showBanner("ok", `CLAIM #${id} COMMITTED by ${researcher} · First-commit timestamp locked, amount encrypted (${fakeHandle("req" + id, requested)}).`);
   render();
 }
 
@@ -106,6 +123,11 @@ function settleClaim(id) {
   state.program.remaining -= paid;
   state.program.settled += paid;
   log(`ClaimSettled #${id} via branchless FHE.select -> handle=${fakeHandle("paid" + id, paid)}${paid === 0 && c.requested > 0 ? " (over-budget: paid 0, no revert/leak)" : ""}`);
+  if (paid === 0 && c.requested > 0) {
+    showBanner("warn", `CLAIM #${id} OVER BUDGET · Branchless FHE.select paid 0 cUSDT — NO revert, NO remaining-budget leak!`);
+  } else {
+    showBanner("ok", `CLAIM #${id} SETTLED CONFIDENTIALY · Handle ${fakeHandle("paid" + id, paid)} · Invariant remaining + settled = initial VERIFIED.`);
+  }
   render();
 }
 

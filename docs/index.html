@@ -35,6 +35,17 @@
     .pill-warn { color:var(--warn); }
     .pill-bad { color:var(--bad); }
     .note { font-size:.78rem; color:var(--muted); margin-top:8px; }
+    .hero-bar { background:linear-gradient(90deg,rgba(240,185,11,.1),rgba(34,197,94,.08)); border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:.86rem; }
+    .tx-strip { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .tx-strip a { padding:5px 11px; border-radius:8px; background:#0d1424; border:1px solid var(--border); color:#93c5fd; font-size:.75rem; font-family:ui-monospace,monospace; text-decoration:none; }
+    .tx-strip a:hover { border-color:var(--accent); color:var(--accent); }
+    .banner { display:none; padding:12px 16px; border-radius:10px; font-weight:700; font-size:.9rem; margin-bottom:16px; border:1px solid var(--border); }
+    .banner.show { display:block; }
+    .banner.ok { background:rgba(34,197,94,.12); border-color:rgba(34,197,94,.5); color:var(--ok); }
+    .banner.warn { background:rgba(245,158,11,.12); border-color:rgba(245,158,11,.5); color:var(--warn); }
+    .banner.bad { background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.5); color:var(--bad); }
+    .log a { color:#93c5fd; text-decoration:none; }
+    .log a:hover { text-decoration:underline; }
   </style>
 </head>
 <body>
@@ -50,6 +61,21 @@
         <span class="badge" style="color:#93c5fd">ZAMA TRACK</span>
       </div>
     </header>
+
+    <div class="hero-bar">
+      <div><b>What is BlindBounty?</b> A front-run-proof bug bounty &amp; Lean 4 proof escrow. Proofs are hashed on-chain first (<code>first-commit wins</code>), payouts stay encrypted via Zama FHE (<code>euint64</code>), and over-budget claims pay <code>0</code> with zero revert/leak.</div>
+      <div class="badge" style="color:var(--ok)">LIVE ON BSC TESTNET (chainId 97)</div>
+    </div>
+
+    <div class="tx-strip">
+      <a target="_blank" rel="noopener" href="https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59">Contract: 0x97c0…9b59 ↗</a>
+      <a target="_blank" rel="noopener" href="https://testnet.bscscan.com/tx/0xae8377dba28b759b03075f35dd75889e5ef4a8f2bc9da2dd29d45450802fa8c4">Deploy TX ↗</a>
+      <a target="_blank" rel="noopener" href="https://testnet.bscscan.com/tx/0x61029f24a3e3e2073023e911802498f8214f913edc1a71d62f55d951bf8f8419">createProgram (10000) ↗</a>
+      <a target="_blank" rel="noopener" href="https://testnet.bscscan.com/tx/0xb262ac03a3574b18a241e39cb0f0dfb9124cc70089a4c952f0803ac13931cca4">commitClaim (4000) ↗</a>
+      <a target="_blank" rel="noopener" href="https://testnet.bscscan.com/tx/0xbb475786e6facda85969ca33e29026d2dc4828ee068e6feb527b5b7f3b32028b">settleClaim (3500 → 6500 rem) ↗</a>
+    </div>
+
+    <div class="banner" id="statusBanner"></div>
 
     <div class="stat-row">
       <div class="stat"><div class="k">Initial Budget (Encrypted)</div><div class="v" id="sInit">—</div></div>
