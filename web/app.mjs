@@ -112,6 +112,44 @@ async function commit(researcher, proofText, requested) {
 $("btnCommit").onclick = () => commit($("researcher").value.trim(), $("proofText").value, Math.max(1, Number($("reqAmt").value) || 0));
 $("btnFrontrun").onclick = () => commit("0xBAD_COPYCAT", $("proofText").value, Math.max(1, Number($("reqAmt").value) || 0));
 
+const btnWallet = $("btnWallet");
+if (btnWallet) {
+  btnWallet.onclick = async () => {
+    if (!window.ethereum) {
+      showBanner("warn", "No EVM wallet detected (MetaMask / Rabby / Binance Wallet) — continuing in Simulator mode.");
+      return;
+    }
+    try {
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      const addr = accounts[0];
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x61" }] });
+      } catch (swErr) {
+        if (swErr.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: "0x61",
+              chainName: "BNB Smart Chain Testnet",
+              nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+              rpcUrls: ["https://data-seed-prebsc-1-s1.binance.org:8545/"],
+              blockExplorerUrls: ["https://testnet.bscscan.com/"],
+            }],
+          });
+        }
+      }
+      const hexBal = await window.ethereum.request({ method: "eth_getBalance", params: [addr, "latest"] });
+      const tbnb = Number(BigInt(hexBal)) / 1e18;
+      $("researcher").value = addr;
+      btnWallet.textContent = `${addr.slice(0, 6)}…${addr.slice(-4)} (${tbnb.toFixed(3)} tBNB)`;
+      log(`Wallet connected (BSC Testnet): ${addr} balance=${tbnb.toFixed(4)} tBNB`);
+      showBanner("ok", `WALLET CONNECTED · ${addr.slice(0, 6)}…${addr.slice(-4)} on BSC Testnet (chainId 97) · ${tbnb.toFixed(4)} tBNB`);
+    } catch (e) {
+      showBanner("bad", `Wallet connect failed: ${e.message}`);
+    }
+  };
+}
+
 function settleClaim(id) {
   const c = state.claims.find((x) => x.id === id);
   if (!c) return;
