@@ -1,22 +1,56 @@
-# BlindBounty — Altyazılı Demo Video Çekme Rehberi (2:00 dk)
+# BlindBounty — Video Çekim Planı (2 Dakika, Ses Şart Değil)
 
-Seslendirme gerekmez! Ekran kaydı al (`Win + G` veya `Win + Shift + S` Video), her sahnede aşağıdaki tıklamaları yap ve İngilizce altyazı satırlarını ekle.
+**Kayıt Başlat:** `Win + G` (Xbox Game Bar) veya `Win + Shift + S` → Video  
+**Çözünürlük:** Tam ekran tarayıcı, zoom `%100`.
 
-## Açık Olacak 3 Sekme
-1. **https://deliremzi80.github.io/blind-bounty/**
-2. **https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59**
-3. **https://github.com/deliremzi80/blind-bounty**
+### Kayıttan Önce Aç (3 Sekme)
+- **Sekme 1:** `https://deliremzi80.github.io/blind-bounty/`
+- **Sekme 2:** `https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59`
+- **Sekme 3:** `https://github.com/deliremzi80/blind-bounty`
 
 ---
 
-## Sahne & Altyazı Akışı
+### Adım Adım Çekim (Fare Hareketi + Ne Bekleyeceksin)
 
-| Süre | Ne Yapacaksın (Ekranda) | İngilizce Altyazı (Kopyala-Yapıştır) |
-|---|---|---|
-| `0:00–0:15` | Canlı siteyi aç; üstteki yeşil/sarı `What is BlindBounty?` bandı + tıklanabilir BSC Testnet TX şeridi görünsün. | `BlindBounty: Front-run-proof bug bounty & Lean 4 proof escrow powered by Zama FHEVM on BSC Testnet.` |
-| `0:15–0:35` | **`Create Encrypted Program`** butonuna bas (`10000`). Üstte yeşil bildirim ve `enc_0x...` handle'larını göster. | `1. Sponsor funds encrypted euint64 cUSDT budget. Observers only see ciphertext handles.` |
-| `0:35–0:55` | **`Commit Encrypted Claim`** (`4000`) → ardından **`Simulate Frontrunner Copy`** butonuna bas. Kırmızı `FRONT-RUNNER BLOCKED!` bandını göster. | `2. First-commit proofHash wins. When a copycat submits the same proof, the contract reverts.` |
-| `0:55–1:20` | Claim `#1` üzerinde **`Settle (FHE)`** → sonra `reqAmt = 99999` yapıp yeni claim commit et & **`Settle (FHE)`** bas. Sarı `OVER BUDGET -> paid 0, NO leak` bandını göster. | `3. Branchless FHE.select(cand <= rem, cand, 0) settles without reverting or leaking budget.` |
-| `1:20–1:35` | **`Toggle Sponsor View (EIP-712)`** tıkla → şifresiz sayılar + `Conservation Invariant: VERIFIED` görünsün. | `4. Authorized EIP-712 decryption reveals plaintext balances with verified conservation.` |
-| `1:35–1:50` | **BscScan Testnet** sekmesine geç (`0x97c0...9b59` ve 3 başarılı TX: `createProgram`, `commitClaim`, `settleClaim`). | `Live on BSC Testnet (chainId 97): createProgram -> commitClaim -> settleClaim verified.` |
-| `1:50–2:00` | **GitHub** sekmesine geç (`LEAN 4.36.0` 11 teorem tablosu + `6/6` Foundry fuzz). | `11 Lean 4.36.0 theorems (0 sorry, 0 custom axioms) + 6/6 Foundry tests (256 fuzz runs).` |
+1. **`0:00 – 0:12` | Sekme 1 (Açılış)**
+   - **Yap:** Hiçbir şeye tıklama, mouse ile üstteki yeşil **`What is BlindBounty?`** kutusu ve mavi **BSC Testnet TX link şeridinin** üzerinde gezdir.
+   - **Ekranda:** Proje adı, ne işe yaradığı, canlı kontrat linkleri.
+   - **Alt yazı (EN):** `BlindBounty: Front-run-proof bug bounty escrow with Zama FHE + Lean 4 proofs.`
+
+2. **`0:12 – 0:25` | Sekme 1 (Cüzdan Bağla)**
+   - **Yap:** Sağ üstteki **`Connect MetaMask (BSC Testnet)`** butonuna tıkla → onayla.
+   - **Ekranda:** Yeşil bildirim (`WALLET CONNECTED · 0x... · tBNB`) + adres `Researcher Address` kutusuna otomatik dolacak.
+   - **Alt yazı (EN):** `Connect MetaMask on BSC Testnet (chainId 97).`
+
+3. **`0:25 – 0:40` | Sekme 1 (Şifreli Program Aç)**
+   - **Yap:** Sol karttaki **`Create Encrypted Program`** butonuna tıkla *(10000 kalsın)*.
+   - **Ekranda:** Üstteki 3 kutuda **`enc_0x...`** şifreli kodlar + yeşil `PROGRAM CREATED` bandı. *(Kimse kasadaki gerçek parayı göremez!)*
+   - **Alt yazı (EN):** `Sponsor locks encrypted euint64 budget. Public only sees ciphertext handles.`
+
+4. **`0:40 – 1:00` | Sekme 1 (İlk Kayıt + Kopyacıyı Engelle)**
+   - **Yap:**
+     1. Sağ kartta **`Commit Encrypted Claim`** butonuna tıkla *(4000 kalsın)*. → Yeşil `CLAIM #1 COMMITTED` bandı çıkar.
+     2. Hemen altındaki **`Simulate Frontrunner Copy`** butonuna tıkla.
+   - **Ekranda:** **Kırmızı `FRONT-RUNNER BLOCKED!`** bandı çıkar (`ProofAlreadyCommittedEarlier(#1)`).
+   - **Alt yazı (EN):** `First commit wins. A copycat submitting the same proof hash is blocked.`
+
+5. **`1:00 – 1:25` | Sekme 1 (Şifreli Ödeme + Bütçe Aşımı Testi)**
+   - **Yap:**
+     1. Alttaki tabloda `#1` satırındaki **`Settle (FHE)`** butonuna tıkla. → Yeşil `SETTLED CONFIDENTIALY` bandı çıkar.
+     2. Sağ karttaki `Requested cUSDT` kutusuna **`99999`** yaz, **`PoC / Lean 4 Proof Text`** sonuna `2` ekle *(yeni kanıt olsun)* → **`Commit Encrypted Claim`** tıkla.
+     3. Tabloda `#2` satırındaki **`Settle (FHE)`** butonuna tıkla. → **Sarı `OVER BUDGET · paid 0, NO revert, NO leak!`** bandı çıkar.
+   - **Alt yazı (EN):** `Branchless FHE.select pays 0 on over-budget claims without leaking remaining pool.`
+
+6. **`1:25 – 1:40` | Sekme 1 (Yetkili Görünümü Aç)**
+   - **Yap:** Sol karttaki **`Toggle Sponsor View (EIP-712)`** butonuna tıkla.
+   - **Ekranda:** `enc_0x...` kodları gerçek sayılara döner (`10,000 cUSDT`, `6,000 cUSDT` kaldı, `4,000 cUSDT` ödendi, `#2` = `0`). `Conservation Invariant: VERIFIED`.
+   - **Alt yazı (EN):** `Only authorized EIP-712 decryption reveals plaintext balances.`
+
+7. **`1:40 – 1:52` | Sekme 2 (BscScan Testnet)**
+   - **Yap:** BscScan sekmesine geç, sayfayı hafif aşağı kaydır.
+   - **Ekranda:** **`0x97c0...9b59`** kontratı ve 3 başarılı işlem (`status: Success`).
+   - **Alt yazı (EN):** `Verified live deployment & end-to-end TX lifecycle on BSC Testnet.`
+
+8. **`1:52 – 2:00` | Sekme 3 (GitHub)**
+   - **Yap:** GitHub sekmesine geç, `README.md` ve `PROOF_COVERAGE.md` görünürken kaydı durdur.
+   - **Alt yazı (EN):** `11 Lean 4.36.0 theorems (0 sorry) + 6/6 Foundry tests (256 fuzz runs).`
