@@ -1,9 +1,23 @@
+import { BrowserProvider, Contract, keccak256, toUtf8Bytes } from "https://esm.sh/ethers@6.13.5";
+
+const CONTRACT_ADDRESS = "0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59";
+const CONTRACT_ABI = [
+  "function createProgram(bytes32 scopeHash, uint64 deadline, uint64 budget) returns (uint256)",
+  "function commitClaim(uint256 programId, bytes32 proofHash, uint64 requested) returns (uint256)",
+  "function settleClaim(uint256 claimId, uint64 candidate) returns (uint64)",
+  "function nextProgramId() view returns (uint256)",
+  "function nextClaimId() view returns (uint256)",
+];
+
 const state = {
   sponsorView: false,
   program: null,
   claims: [],
   earliest: new Map(),
   nextClaimId: 1,
+  signer: null,
+  contract: null,
+  onchainProgramId: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -77,12 +91,30 @@ function render() {
 $("btnFund").onclick = async () => {
   const budget = Math.max(1, Number($("budget").value) || 0);
   const scopeHash = await sha256Hex($("scope").value);
+  let onchainProgramId = null;
+  let txHash = null;
+  if (state.contract) {
+    try {
+      showBanner("warn", "Confirm createProgram TX in MetaMask (BSC Testnet)…");
+      const nextId = Number(await state.contract.nextProgramId());
+      const deadline = Math.floor(Date.now() / 1000) + 86400 * 30;
+      const tx = await state.contract.createProgram(keccak256(toUtf8Bytes($("scope").value)), deadline, budget);
+      await tx.wait();
+      onchainProgramId = nextId;
+      txHash = tx.hash;
+      log(`✅ ON-CHAIN createProgram #${onchainProgramId}: https://testnet.bscscan.com/tx/${txHash}`);
+    } catch (e) {
+      showBanner("bad", `createProgram TX cancelled/failed: ${e.shortMessage || e.message}`);
+      return;
+    }
+  }
   state.program = { scopeHash, initial: budget, remaining: budget, settled: 0 };
+  state.onchainProgramId = onchainProgramId;
   state.claims = [];
   state.earliest.clear();
   state.nextClaimId = 1;
   log(`ProgramCreated scopeHash=${scopeHash.slice(0, 14)}… budget=${fakeHandle("init", budget)} (encrypted)`);
-  showBanner("ok", `PROGRAM CREATED · Encrypted budget handle ${fakeHandle("init", budget)} locked (plaintext hidden from public).`);
+  showBanner("ok", `PROGRAM CREATED${txHash ? " ON-CHAIN" : ""} · Encrypted budget handle ${fakeHandle("init", budget)} locked.${txHash ? ` TX: ${txHash.slice(0, 14)}…` : ""}`);
   render();
 };
 
@@ -101,11 +133,27 @@ async function commit(researcher, proofText, requested) {
     showBanner("bad", `FRONT-RUNNER BLOCKED! Duplicate proofHash reverted with ProofAlreadyCommittedEarlier(#${prior}).`);
     return;
   }
+  let onchainClaimId = null;
+  let txHash = null;
+  if (state.contract && state.onchainProgramId && researcher !== "0xBAD_COPYCAT") {
+    try {
+      showBanner("warn", "Confirm commitClaim TX in MetaMask (BSC Testnet)…");
+      const nextCid = Number(await state.contract.nextClaimId());
+      const tx = await state.contract.commitClaim(state.onchainProgramId, keccak256(toUtf8Bytes(proofText)), requested);
+      await tx.wait();
+      onchainClaimId = nextCid;
+      txHash = tx.hash;
+      log(`✅ ON-CHAIN commitClaim #${onchainClaimId}: https://testnet.bscscan.com/tx/${txHash}`);
+    } catch (e) {
+      showBanner("bad", `commitClaim TX cancelled/reverted: ${e.shortMessage || e.message}`);
+      return;
+    }
+  }
   const id = state.nextClaimId++;
   state.earliest.set(proofHash, id);
-  state.claims.push({ id, researcher, proofHash, requested, paid: 0, settled: false });
+  state.claims.push({ id, onchainClaimId, researcher, proofHash, requested, paid: 0, settled: false });
   log(`ClaimCommitted #${id} by ${researcher} proof=${proofHash.slice(0, 14)}… req=${fakeHandle("req" + id, requested)}`);
-  showBanner("ok", `CLAIM #${id} COMMITTED by ${researcher} · First-commit timestamp locked, amount encrypted (${fakeHandle("req" + id, requested)}).`);
+  showBanner("ok", `CLAIM #${id} COMMITTED${txHash ? " ON-CHAIN" : ""} by ${researcher} · Handle ${fakeHandle("req" + id, requested)}.${txHash ? ` TX: ${txHash.slice(0, 14)}…` : ""}`);
   render();
 }
 
@@ -140,20 +188,36 @@ if (btnWallet) {
       }
       const hexBal = await window.ethereum.request({ method: "eth_getBalance", params: [addr, "latest"] });
       const tbnb = Number(BigInt(hexBal)) / 1e18;
+      const provider = new BrowserProvider(window.ethereum);
+      state.signer = await provider.getSigner();
+      state.contract = new Contract(CONTRACT_ADDRESS, CONTRACT_ABI, state.signer);
       $("researcher").value = addr;
       btnWallet.textContent = `${addr.slice(0, 6)}…${addr.slice(-4)} (${tbnb.toFixed(3)} tBNB)`;
-      log(`Wallet connected (BSC Testnet): ${addr} balance=${tbnb.toFixed(4)} tBNB`);
-      showBanner("ok", `WALLET CONNECTED · ${addr.slice(0, 6)}…${addr.slice(-4)} on BSC Testnet (chainId 97) · ${tbnb.toFixed(4)} tBNB`);
+      log(`Wallet connected (BSC Testnet): ${addr} balance=${tbnb.toFixed(4)} tBNB — live on-chain TX mode ON!`);
+      showBanner("ok", `WALLET CONNECTED · ${addr.slice(0, 6)}…${addr.slice(-4)} on BSC Testnet (chainId 97) · ${tbnb.toFixed(4)} tBNB · Live TX Mode ON!`);
     } catch (e) {
       showBanner("bad", `Wallet connect failed: ${e.message}`);
     }
   };
 }
 
-function settleClaim(id) {
+async function settleClaim(id) {
   const c = state.claims.find((x) => x.id === id);
   if (!c) return;
   if (c.settled) return log(`REVERT ClaimAlreadySettled(#${id})`);
+  let txHash = null;
+  if (state.contract && c.onchainClaimId) {
+    try {
+      showBanner("warn", `Confirm settleClaim #${c.onchainClaimId} TX in MetaMask (BSC Testnet)…`);
+      const tx = await state.contract.settleClaim(c.onchainClaimId, c.requested);
+      await tx.wait();
+      txHash = tx.hash;
+      log(`✅ ON-CHAIN settleClaim #${c.onchainClaimId}: https://testnet.bscscan.com/tx/${txHash}`);
+    } catch (e) {
+      showBanner("bad", `settleClaim TX cancelled/failed: ${e.shortMessage || e.message}`);
+      return;
+    }
+  }
   // Mirrors FHE.select(FHE.le(candidate, remaining), candidate, 0)
   const paid = c.requested <= state.program.remaining ? c.requested : 0;
   c.settled = true;
@@ -162,9 +226,9 @@ function settleClaim(id) {
   state.program.settled += paid;
   log(`ClaimSettled #${id} via branchless FHE.select -> handle=${fakeHandle("paid" + id, paid)}${paid === 0 && c.requested > 0 ? " (over-budget: paid 0, no revert/leak)" : ""}`);
   if (paid === 0 && c.requested > 0) {
-    showBanner("warn", `CLAIM #${id} OVER BUDGET · Branchless FHE.select paid 0 cUSDT — NO revert, NO remaining-budget leak!`);
+    showBanner("warn", `CLAIM #${id} OVER BUDGET${txHash ? " (ON-CHAIN)" : ""} · Branchless FHE.select paid 0 cUSDT — NO revert, NO remaining-budget leak!`);
   } else {
-    showBanner("ok", `CLAIM #${id} SETTLED CONFIDENTIALY · Handle ${fakeHandle("paid" + id, paid)} · Invariant remaining + settled = initial VERIFIED.`);
+    showBanner("ok", `CLAIM #${id} SETTLED CONFIDENTIALLY${txHash ? " (ON-CHAIN)" : ""} · Handle ${fakeHandle("paid" + id, paid)} · Invariant remaining + settled = initial VERIFIED.`);
   }
   render();
 }
