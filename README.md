@@ -36,6 +36,7 @@ node web/server.mjs
 
 ## Live Demo & BSC Testnet Deployment (`chainId: 97`)
 - **Live Website (GitHub Pages):** https://deliremzi80.github.io/blind-bounty/
+- **Demo Video:** https://youtu.be/naCOk4tU__M
 - **Contract (`BlindBountyModel.sol`):** [`0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59`](https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59)
 - **Deploy TX:** [`0xae8377db...02fa8c4`](https://testnet.bscscan.com/tx/0xae8377dba28b759b03075f35dd75889e5ef4a8f2bc9da2dd29d45450802fa8c4)
 - **Live `createProgram` (`10000` budget):** [`0x61029f24...f8f8419`](https://testnet.bscscan.com/tx/0x61029f24a3e3e2073023e911802498f8214f913edc1a71d62f55d951bf8f8419)
