@@ -5,4 +5,5 @@ contracts/broadcast/
 lean/.lake/
 *.log
 .env
+.env.*
 _AxiomsCheck.lean

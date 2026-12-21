@@ -34,6 +34,14 @@ node web/server.mjs
 # Open http://127.0.0.1:4181
 ```
 
+## Live Demo & BSC Testnet Deployment (`chainId: 97`)
+- **Live Website (GitHub Pages):** https://deliremzi80.github.io/blind-bounty/
+- **Contract (`BlindBountyModel.sol`):** [`0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59`](https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59)
+- **Deploy TX:** [`0xae8377db...02fa8c4`](https://testnet.bscscan.com/tx/0xae8377dba28b759b03075f35dd75889e5ef4a8f2bc9da2dd29d45450802fa8c4)
+- **Live `createProgram` (`10000` budget):** [`0x61029f24...f8f8419`](https://testnet.bscscan.com/tx/0x61029f24a3e3e2073023e911802498f8214f913edc1a71d62f55d951bf8f8419)
+- **Live `commitClaim` (`4000` req):** [`0xb262ac03...931cca4`](https://testnet.bscscan.com/tx/0xb262ac03a3574b18a241e39cb0f0dfb9124cc70089a4c952f0803ac13931cca4)
+- **Live `settleClaim` (`3500` paid → `6500` rem):** [`0xbb475786...32028b`](https://testnet.bscscan.com/tx/0xbb475786e6facda85969ca33e29026d2dc4828ee068e6feb527b5b7f3b32028b)
+
 ## Honest Scope Note
 - `contracts/src/BlindBountyEscrow.sol` is written for Zama `@fhevm/solidity` (`ZamaMultiChainConfig`) and ERC-7984 `cUSDT` on BSC Testnet (`chainId: 97`, relayer `https://relayer.testnet.zama.org`).
-- `contracts/test/BlindBountyModel.t.sol` and `web/` verify the exact same state machine and branchless selection logic locally without claiming live BSC Testnet deployment.
+- `contracts/src/BlindBountyModel.sol` (the exact plaintext state-machine mirror verified by Lean 4 + Foundry) is deployed live on BSC Testnet with the verified end-to-end lifecycle above.
