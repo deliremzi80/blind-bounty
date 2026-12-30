@@ -1,6 +1,16 @@
 # BlindBounty — Confidential Bug-Bounty & Formal-Proof Escrow
 
+[![CI](https://github.com/deliremzi80/blind-bounty/actions/workflows/ci.yml/badge.svg)](https://github.com/deliremzi80/blind-bounty/actions/workflows/ci.yml)
+
 **BNB Chain Privacy Hackathon · Zama Track (BSC Testnet, `chainId: 97`, ERC-7984 `cUSDT`)**
+
+```mermaid
+flowchart LR
+  R["Researcher"] -- "1. commitClaim(proofHash, euint64 req)" --> E["BlindBountyEscrow / Model"]
+  E -- "2. First-commit lock" --> L["Anti-Frontrun Registry"]
+  S["Sponsor"] -- "3. settleClaim (FHE.select)" --> E
+  E -- "4. Branchless cUSDT payout (0 leak)" --> R
+```
 
 Public bug bounties and formal-verification races leak two sensitive things:
 1. **Unclaimed proofs/PoCs get front-run or copied** before payout lands.
@@ -37,7 +47,7 @@ node web/server.mjs
 ## Live Demo & BSC Testnet Deployment (`chainId: 97`)
 - **Live Website (GitHub Pages):** https://deliremzi80.github.io/blind-bounty/
 - **Demo Video:** https://youtu.be/naCOk4tU__M
-- **Contract (`BlindBountyModel.sol`):** [`0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59`](https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59)
+- **Contract (`BlindBountyModel.sol`):** [`0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59`](https://testnet.bscscan.com/address/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59) · **[Verified Exact Match on Sourcify](https://repo.sourcify.dev/97/0x97c05E48559753DA3a3B2fDD1c04cF8d78939b59)**
 - **Deploy TX:** [`0xae8377db...02fa8c4`](https://testnet.bscscan.com/tx/0xae8377dba28b759b03075f35dd75889e5ef4a8f2bc9da2dd29d45450802fa8c4)
 - **Live `createProgram` (`10000` budget):** [`0x61029f24...f8f8419`](https://testnet.bscscan.com/tx/0x61029f24a3e3e2073023e911802498f8214f913edc1a71d62f55d951bf8f8419)
 - **Live `commitClaim` (`4000` req):** [`0xb262ac03...931cca4`](https://testnet.bscscan.com/tx/0xb262ac03a3574b18a241e39cb0f0dfb9124cc70089a4c952f0803ac13931cca4)

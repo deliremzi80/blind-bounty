@@ -115,4 +115,46 @@ contract BlindBountyModelTest {
         require(uint256(remB) + uint256(setB) == uint256(initB), "conservation broken");
         require(setB <= initB, "overpay");
     }
+
+    function test_CannotCommitAfterDeadline() public {
+        vm.prank(SPONSOR);
+        uint256 pid = escrow.createProgram(keccak256("scope-exp"), 1_500_000, 10_000);
+        vm.warp(1_500_001);
+
+        vm.prank(ALICE);
+        vm.expectRevert(BlindBountyModel.ProgramExpired.selector);
+        escrow.commitClaim(pid, keccak256("late-proof"), 1_000);
+    }
+
+    function test_ZeroHashReverts() public {
+        vm.prank(SPONSOR);
+        vm.expectRevert(BlindBountyModel.ZeroHash.selector);
+        escrow.createProgram(bytes32(0), 2_000_000, 10_000);
+
+        vm.prank(SPONSOR);
+        uint256 pid = escrow.createProgram(keccak256("scope-ok"), 2_000_000, 10_000);
+
+        vm.prank(ALICE);
+        vm.expectRevert(BlindBountyModel.ZeroHash.selector);
+        escrow.commitClaim(pid, bytes32(0), 1_000);
+    }
+
+    function testFuzz_NoFrontrunAndExactRefund(uint64 budget, uint64 req) public {
+        vm.prank(SPONSOR);
+        uint256 pid = escrow.createProgram(keccak256("fuzz-refund"), 2_000_000, budget);
+        bytes32 pHash = keccak256(abi.encodePacked("proof", budget, req));
+
+        vm.prank(ALICE);
+        uint256 cid = escrow.commitClaim(pid, pHash, req);
+
+        vm.prank(COPYCAT);
+        vm.expectRevert(abi.encodeWithSelector(BlindBountyModel.ProofAlreadyCommittedEarlier.selector, cid));
+        escrow.commitClaim(pid, pHash, req);
+
+        vm.prank(SPONSOR);
+        uint64 paid = escrow.settleClaim(cid, req);
+        vm.prank(SPONSOR);
+        uint64 refund = escrow.closeProgram(pid);
+        require(uint256(paid) + uint256(refund) == uint256(budget), "exact refund mismatch");
+    }
 }
